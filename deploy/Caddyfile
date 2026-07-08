@@ -1,0 +1,36 @@
+# xsticq 全站部署 —— Caddy 自动签发 / 续期 Let's Encrypt 证书。
+# 三个子域共享 .xsticq.com 上的登录 Cookie（由网关 id 下发）。
+#   caddy run --config /path/to/Caddyfile
+
+# ── 登录网关（身份中心）──
+id.xsticq.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:8020 {
+		flush_interval -1
+	}
+}
+
+# ── Telos 简历（Next.js Node 服务）──
+telos.xsticq.com {
+	encode gzip
+	# Next.js 需转发真实 Host，登录后回跳才会指向本子域
+	reverse_proxy 127.0.0.1:3000 {
+		header_up Host {host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+
+# ── Kairos 墨鉴（Vite 静态前端 + FastAPI）──
+kairos.xsticq.com {
+	encode gzip
+	root * /opt/bazibase/web/frontend/dist
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8010 {
+			flush_interval -1
+		}
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}
